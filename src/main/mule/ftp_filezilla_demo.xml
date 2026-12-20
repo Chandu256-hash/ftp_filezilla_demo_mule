@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd">
+	<ftp:config name="FTP_Config" doc:name="FTP Config" doc:id="c9fca4b4-52e1-43a6-869c-273ea8f78559" >
+		<ftp:connection workingDir="employee" host="localhost" username="mule" password="DreamBig0099" />
+	</ftp:config>
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="7995645c-cbbe-4725-972a-9bc1134d1889" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="DreamBig0099@" database="mule1" />
+	</db:config>
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="c853ba28-9bd8-485e-87fe-7189d71040c5" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<db:config name="Database_Config1" doc:name="Database Config" doc:id="a3a01ca6-9c5b-4749-a68c-f0f89669a06d" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="DreamBig0099@" database="mule1" />
+	</db:config>
+	<flow name="ftp_filezilla_demoFlow" doc:id="125cd28e-6966-4528-8484-4347a8c091ff" initialState="stopped">
+		<http:listener doc:name="Listener" doc:id="4c78a019-5320-48f2-bcc7-6c46dcf05230" config-ref="HTTP_Listener_config" path="/ftp-filezilla_demoFlow"/>
+		<logger level="INFO" doc:name="Logger" doc:id="0fb9a805-e045-46d8-bec1-adf40304f4b4" message='#["HTTP Request is received"]'/>
+		<ftp:read doc:name="Read EMP CSV file from the FTP Server" doc:id="7b7ed4f2-88d1-4ce5-bcc1-7a1c90aa6693" config-ref="FTP_Config" path="sample.csv"/>
+		<logger level="INFO" doc:name="Logger" doc:id="b7b17aeb-8d34-4d15-8d52-243b682d8e44" message='#[attributes.path ++ "is read"]'/>
+		<ee:transform doc:name="CSV to Java Transformation" doc:id="788e6a9e-6adb-4d51-8cba-8c6eed0ac32b" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<db:insert doc:name="Insert to MYSQL DB" doc:id="9676784b-074f-4ad9-b962-5e2ffdb2bcc9" config-ref="Database_Config">
+			<db:sql><![CDATA[INSERT INTO employee_info VALUES(:emp_id,:emp_name,:emp_salary,:emp_status);]]></db:sql>
+			<db:input-parameters><![CDATA[#[{
+emp_id: payload.id,
+emp_name: payload.name,
+emp_salary: payload.salary,
+emp_status: payload.status
+}]]]></db:input-parameters>
+		</db:insert>
+		<logger level="INFO" doc:name="Logger" doc:id="4b5038be-ebb0-49b0-bd58-c387178059d3" message='#["File is successfully read and DB upsert is done"]'/>
+	</flow>
+	<flow name="ftp_filezilla_demoFlow_ForEachLoop_Cp" doc:id="5c63eb02-3871-4db7-b0b6-fe4aa4d5fb1d" initialState="stopped">
+		<http:listener doc:name="Listener" doc:id="f32b734e-baf9-4135-82d7-bda9da27f3ae" config-ref="HTTP_Listener_config" path="ftp-filezilla_demoFlow_ForEachLoop"/>
+		<logger level="INFO" doc:name="Logger" doc:id="b378a416-f10a-4966-9fcc-32af2574299b" message='#["HTTP Request is received"]'/>
+		<ftp:read doc:name="Read EMP CSV file from the FTP Server" doc:id="83ed2b0b-a5bc-40ab-8f3b-ac479bbcb1af" config-ref="FTP_Config" path="sample.csv"/>
+		<logger level="INFO" doc:name="Logger" doc:id="73f163f0-f4a5-481c-a46b-9598373d0e88" message='#[attributes.path ++ "is read"]'/>
+		<ee:transform doc:name="CSV to Java Transformation" doc:id="11eca15f-7360-4029-b128-8b646f80fd7c" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<foreach doc:name="For Each" doc:id="a9c13c9d-c362-4614-9cd1-191a6fee343c" >
+			<logger level="INFO" doc:name="Logger" doc:id="e4a24d0a-07d4-4eee-aa7e-e6b729b60587" message='#["Before DB Upsert"]'/>
+			<set-variable value="#[payload.id]" doc:name="Set empId var" doc:id="7ce792ce-7f64-40b6-a8b8-94fdf7412eee" variableName="empId"/>
+			<db:insert doc:name="Insert to MYSQL DB" doc:id="cc514c7f-40df-4a0e-9576-196c7b3499e9" config-ref="Database_Config">
+			<db:sql><![CDATA[INSERT INTO employee_info VALUES(:emp_id,:emp_name,:emp_salary,:emp_status);]]></db:sql>
+			<db:input-parameters><![CDATA[#[{
+emp_id: payload.id,
+emp_name: payload.name,
+emp_salary: payload.salary,
+emp_status: payload.status
+}]]]></db:input-parameters>
+		</db:insert>
+			<logger level="INFO" doc:name="Logger" doc:id="4edfa173-fdc8-4f86-92de-d8288f7742ab" message='Employee Inserted Successfully:#[vars.empId]'/>
+		</foreach>
+		<logger level="INFO" doc:name="Logger" doc:id="07798869-00c5-4b54-b563-ab96339019df" message='#[(attributes.size as String) ++ " records are read and DB upsert is done"]'/>
+	
+</flow>
+<flow name="ftp_filezilla_demoFlow_BulkInsert_To_Avoid_Multiple_Connection" doc:id="66eb9565-f012-4332-bed1-dd68a78c70bd" initialState="stopped">
+		<http:listener doc:name="Listener" doc:id="eda6d0a2-fca1-4905-9b61-6985d1a366ea" config-ref="HTTP_Listener_config" path="ftp-filezilla_demoFlow_Bulk"/>
+		<logger level="INFO" doc:name="Logger" doc:id="836c137d-d358-4e0a-b6b0-19ad140cd6af" message='#["HTTP Request is received"]'/>
+		<ftp:read doc:name="Read EMP CSV file from the FTP Server" doc:id="9c8b5de0-d0dd-48cc-9752-2d2ae14fb4b4" config-ref="FTP_Config" path="sample.csv"/>
+		<logger level="INFO" doc:name="Logger" doc:id="92ec8d56-2cb1-4112-a9eb-2100ca741b8a" message='#[attributes.path ++ "is read"]'/>
+		<ee:transform doc:name="CSV to Java Transformation" doc:id="1e20ed8e-1110-42ba-a972-8840c39d83e5" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<db:bulk-insert doc:name="Bulk insert" doc:id="462958bd-bec5-4e7f-ada0-9e2e3d9ae5f5" config-ref="Database_Config">
+			<db:sql ><![CDATA[INSERT INTO employee_info VALUES(:id,:name,:salary,:status);]]></db:sql>
+		</db:bulk-insert>
+	
+</flow>
+	<flow name="ftp_filezilla_demoFlow_ForEachLoop" doc:id="bb72a954-ab2f-4fe8-875e-ccbf7fa98bdf" initialState="stopped">
+		<http:listener doc:name="Listener" doc:id="dacd2e55-85b1-453e-b9e3-f0ac4981ec99" config-ref="HTTP_Listener_config" path="ftp-filezilla_demoFlow_ForEachLoop"/>
+		<logger level="INFO" doc:name="Logger" doc:id="70215869-a498-4a78-9764-37a663a255ba" message='#["HTTP Request is received"]'/>
+		<ftp:read doc:name="Read EMP CSV file from the FTP Server" doc:id="635f4da5-7c55-4764-80a8-9b857d2840d1" config-ref="FTP_Config" path="sample.csv"/>
+		<logger level="INFO" doc:name="Logger" doc:id="c1c94782-af1d-4d6e-a481-a1eece0b4016" message='#[attributes.path ++ "is read"]'/>
+		<ee:transform doc:name="CSV to Java Transformation" doc:id="424465d8-5533-4dfb-98bb-054db3f5a7f3" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<foreach doc:name="For Each" doc:id="e22339dd-8eec-4390-8cb1-b2b33bf7b0a3" >
+			<logger level="INFO" doc:name="Logger" doc:id="e5aa7ae2-bc14-40e6-97f5-82a0e2d5a79d" message='#["Before DB Upsert"]'/>
+			<set-variable value="#[payload.id]" doc:name="Set empId var" doc:id="26252ab3-1428-49d6-93e6-0f18cbfc53c1" variableName="empId"/>
+			<db:insert doc:name="Insert to MYSQL DB" doc:id="c3ded999-9131-4bae-8647-6e175d171fbc" config-ref="Database_Config">
+			<db:sql><![CDATA[INSERT INTO employee_info VALUES(:emp_id,:emp_name,:emp_salary,:emp_status);]]></db:sql>
+			<db:input-parameters><![CDATA[#[{
+emp_id: payload.id,
+emp_name: payload.name,
+emp_salary: payload.salary,
+emp_status: payload.status
+}]]]></db:input-parameters>
+		</db:insert>
+			<logger level="INFO" doc:name="Logger" doc:id="c89ed3d3-cf02-4b89-a108-7674f1e811f1" message='Employee Inserted Successfully:#[vars.empId]'/>
+		</foreach>
+		<logger level="INFO" doc:name="Logger" doc:id="e6cc83f0-427f-4ca2-bfc7-35e502d4c605" message='#[(attributes.size as String) ++ " records are read and DB upsert is done"]'/>
+	
+</flow>
+<flow name="ftp_filezilla_demoFlow_Db_To_SFTP_Write_Operation" doc:id="18670c44-b1bb-4497-8c4f-95c94f3554e4" initialState="started">
+		<http:listener doc:name="Listener" doc:id="52d82480-87ff-478f-88ff-2bb3891bf5cc" config-ref="HTTP_Listener_config" path="ftp-filezilla_demoFlow_SFTP_Write"/>
+		<db:select doc:name="Select" doc:id="8a35d97d-9897-409a-87be-d26e5a573635" config-ref="Database_Config1">
+			<db:sql ><![CDATA[select * from employee_info]]></db:sql>
+		</db:select>
+		<ee:transform doc:name="Transform Message" doc:id="725ba550-00f0-4061-9265-a8e7f0c18f30" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/xlsx
+---
+{
+	Sheet1: payload map ( payload01 , indexOfPayload01 ) -> {
+		empid: payload01.emp_id,
+		empname: payload01.emp_name,
+		empstatus: payload01.emp_status,
+		empsalary: payload01.emp_salary
+	}
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<ftp:write doc:name="Write" doc:id="620860d1-5100-4ead-984b-98c38cecc312" config-ref="FTP_Config" path="employee.xlsx"/>
+	
+
+</flow>
+</mule>

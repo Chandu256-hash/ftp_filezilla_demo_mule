@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<types:mule xmlns:types="http://www.mulesoft.org/schema/mule/types">
+  <types:catalog>
+    <types:type name="empexcel" format="excel">
+      <types:shape format="weave"><![CDATA[%dw 2.0
+
+type empexcel = {|
+  Sheet1?: Array<{|    empid: Number,     empname: String,     empstatus: String,     empsalary: String  |}>
+|}
+
+]]></types:shape>
+    </types:type>
+  </types:catalog>
+  <types:enrichment select="#725ba550-00f0-4061-9265-a8e7f0c18f30">
+    <types:processor-declaration>
+      <types:output-event>
+        <types:message>
+          <types:payload type="empexcel"/>
+        </types:message>
+      </types:output-event>
+    </types:processor-declaration>
+  </types:enrichment>
+</types:mule>
